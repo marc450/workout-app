@@ -2,7 +2,7 @@ import Link from "next/link";
 import { loadExerciseCounts, loadHistory, loadWeeklyVolume } from "@/lib/progressData";
 import { fmtKg } from "@/lib/progress";
 import { formatDate, formatDuration } from "@/lib/time";
-import { DAY_BY_KEY, PLAN } from "@/plan";
+import { DAY_BY_KEY, PLAN, TRAVEL_PLAN } from "@/plan";
 import { Sparkline, VolumeBars } from "@/components/charts";
 import { Empty, NavLink, TopBar } from "@/components/ui";
 
@@ -39,34 +39,51 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
 
 async function Exercises() {
   const counts = await loadExerciseCounts();
+  const list = (exercises: typeof PLAN[number]["exercises"]) => (
+    <ul className="mt-2 overflow-hidden rounded-card bg-surface">
+      {exercises.map((ex) => {
+        const c = counts[ex.slug];
+        return (
+          <li key={ex.slug}>
+            <Link href={`/progress/exercise/${ex.slug}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 active:bg-surface-2">
+              <span className="text-[15px] font-medium text-text">{ex.name}</span>
+              <span className="tnum shrink-0 text-sm text-muted">
+                {c ? (
+                  <>
+                    {!ex.repsOnly && (
+                      <>
+                        <span className="font-display text-[22px] text-text">{fmtKg(c.best)}</span> kg ·{" "}
+                      </>
+                    )}
+                    {c.sessions}×
+                  </>
+                ) : (
+                  "—"
+                )}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
   return (
     <div className="flex flex-col gap-5">
-      {PLAN.map((day) => (
-        <section key={day.key}>
-          <h2 className="font-display px-1 text-[26px] text-muted">{day.title}</h2>
-          <ul className="mt-2 overflow-hidden rounded-card bg-surface">
-            {day.exercises.map((ex) => {
-              const c = counts[ex.slug];
-              return (
-                <li key={ex.slug}>
-                  <Link href={`/progress/exercise/${ex.slug}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 active:bg-surface-2">
-                    <span className="text-[15px] font-medium text-text">{ex.name}</span>
-                    <span className="tnum shrink-0 text-sm text-muted">
-                      {c ? (
-                        <>
-                          <span className="font-display text-[22px] text-text">{fmtKg(c.best)}</span> kg · {c.sessions}×
-                        </>
-                      ) : (
-                        "—"
-                      )}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+      {PLAN.map((day) => {
+        const travel = TRAVEL_PLAN[day.key].filter((ex) => counts[ex.slug]);
+        return (
+          <section key={day.key}>
+            <h2 className="font-display px-1 text-[26px] text-muted">{day.title}</h2>
+            {list(day.exercises)}
+            {travel.length > 0 && (
+              <>
+                <h3 className="mt-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Travel</h3>
+                {list(travel)}
+              </>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -112,7 +129,10 @@ async function History() {
         <li key={session.id}>
           <Link href={`/progress/session/${session.id}`} className="flex items-center justify-between rounded-card bg-surface px-4 py-3 active:bg-surface-2">
             <div>
-              <div className="font-display text-[26px] text-text">{DAY_BY_KEY[session.day_key]?.title ?? session.day_key}</div>
+              <div className="font-display text-[26px] text-text">
+                {DAY_BY_KEY[session.day_key]?.title ?? session.day_key}
+                {session.mode === "travel" && <span className="ml-2 text-[13px] text-muted">travel</span>}
+              </div>
               <div className="text-[13px] text-muted">{formatDate(session.session_date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</div>
             </div>
             <div className="tnum text-right text-[13px] text-muted">

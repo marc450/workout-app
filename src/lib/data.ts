@@ -1,5 +1,5 @@
 import "server-only";
-import { DAY_BY_KEY, type DayKey, isDayKey } from "@/plan";
+import { DAY_BY_KEY, type DayKey, exercisesFor, isDayKey, isMode, type Mode } from "@/plan";
 import { getServerClient } from "./supabase/server";
 import { addDays, localDate, weekStart } from "./time";
 import type { NoteRow, SessionRow, SetLogRow } from "./types";
@@ -9,6 +9,7 @@ export type LastResult = { session_date: string; sets: SetLogRow[] };
 
 export type WorkoutData = {
   dayKey: DayKey;
+  mode: Mode;
   date: string;
   session: SessionRow | null;
   logs: SetLogRow[]; // today's logs
@@ -17,13 +18,26 @@ export type WorkoutData = {
   hints: Record<string, number>; // per slug, suggested weight
 };
 
-/** Everything the workout screen needs for one day. */
-export async function loadWorkout(dayKey: DayKey, date: string): Promise<WorkoutData> {
+/**
+ * Everything the workout screen needs for one day.
+ * Mode: the session's mode if one exists, else the requested mode, else the mode of the most recent session.
+ */
+export async function loadWorkout(dayKey: DayKey, date: string, requestedMode?: string): Promise<WorkoutData> {
   const supabase = await getServerClient();
-  const slugs = DAY_BY_KEY[dayKey].exercises.map((e) => e.slug);
 
-  const [sessionRes, notesRes, historyRes] = await Promise.all([
-    supabase.from("workout_sessions").select("*").eq("session_date", date).maybeSingle(),
+  const { data: sessionRow } = await supabase.from("workout_sessions").select("*").eq("session_date", date).maybeSingle();
+  const session = (sessionRow as SessionRow | null) ?? null;
+  let mode: Mode = "gym";
+  if (session && isMode(session.mode)) mode = session.mode;
+  else if (isMode(requestedMode)) mode = requestedMode;
+  else {
+    const { data: prev } = await supabase.from("workout_sessions").select("mode").order("session_date", { ascending: false }).limit(1).maybeSingle();
+    if (prev && isMode((prev as { mode: string }).mode)) mode = (prev as { mode: Mode }).mode;
+  }
+  const exercises = exercisesFor(dayKey, mode);
+  const slugs = exercises.map((e) => e.slug);
+
+  const [notesRes, historyRes] = await Promise.all([
     supabase.from("exercise_notes").select("exercise_slug, note, updated_at").in("exercise_slug", slugs),
     supabase
       .from("set_logs")
@@ -33,7 +47,6 @@ export async function loadWorkout(dayKey: DayKey, date: string): Promise<Workout
       .limit(4000),
   ]);
 
-  const session = (sessionRes.data as SessionRow | null) ?? null;
   const notes: Record<string, string> = {};
   for (const n of (notesRes.data ?? []) as NoteRow[]) notes[n.exercise_slug] = n.note;
 
@@ -59,14 +72,14 @@ export async function loadWorkout(dayKey: DayKey, date: string): Promise<Workout
   for (const l of Object.values(last)) l.sets.sort((a, b) => a.set_index - b.set_index);
 
   const hints: Record<string, number> = {};
-  for (const ex of DAY_BY_KEY[dayKey].exercises) {
+  for (const ex of exercises) {
     const l = last[ex.slug];
     if (!l) continue;
     const h = progressionHint(ex, l.sets);
     if (h !== null) hints[ex.slug] = h;
   }
 
-  return { dayKey, date, session, logs, notes, last, hints };
+  return { dayKey, mode, date, session, logs, notes, last, hints };
 }
 
 export type SessionSummary = {
@@ -85,7 +98,9 @@ export async function loadSessionSummary(sessionId: string): Promise<SessionSumm
   if (!session) return null;
   const s = session as SessionRow;
   if (!isDayKey(s.day_key)) return null;
-  const slugs = DAY_BY_KEY[s.day_key].exercises.map((e) => e.slug);
+  if (!isMode(s.mode)) s.mode = "gym";
+  const { data: own } = await supabase.from("set_logs").select("exercise_slug").eq("session_id", sessionId);
+  const slugs = Array.from(new Set([...exercisesFor(s.day_key, s.mode).map((e) => e.slug), ...((own ?? []) as { exercise_slug: string }[]).map((r) => r.exercise_slug)]));
 
   const { data } = await supabase
     .from("set_logs")
@@ -118,7 +133,7 @@ export async function loadSessionSummary(sessionId: string): Promise<SessionSumm
   };
 }
 
-export type WeekTile = { date: string; dayKey: DayKey; title: string; status: "done" | "missed" | "today" | "upcoming" | "in-progress"; sessionId?: string };
+export type WeekTile = { date: string; dayKey: DayKey; title: string; status: "done" | "missed" | "today" | "upcoming" | "in-progress"; sessionId?: string; mode?: Mode };
 
 export async function loadWeekSummary(today = localDate()) {
   const supabase = await getServerClient();
@@ -147,7 +162,7 @@ export async function loadWeekSummary(today = localDate()) {
     else if (date === today) status = "today";
     else if (date < today) status = "missed";
     else status = "upcoming";
-    tiles.push({ date, dayKey, title: DAY_BY_KEY[dayKey].title, status, sessionId: s?.id });
+    tiles.push({ date, dayKey, title: DAY_BY_KEY[dayKey].title, status, sessionId: s?.id, mode: s && isMode(s.mode) ? s.mode : undefined });
   }
   return {
     monday,

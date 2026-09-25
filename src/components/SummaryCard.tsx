@@ -2,19 +2,26 @@ import Link from "next/link";
 import type { SessionSummary } from "@/lib/data";
 import { fmtKg, formatSets } from "@/lib/progress";
 import { formatDate, formatDuration } from "@/lib/time";
-import { DAY_BY_KEY } from "@/plan";
+import { DAY_BY_KEY, EXERCISE_BY_SLUG, exercisesFor } from "@/plan";
 import { Stat } from "./ui";
 
 export function SummaryCard({ summary, editHref, showSets = false }: { summary: SessionSummary; editHref?: string; showSets?: boolean }) {
   const { session, durationMs, setsDone, volume, prs, hints, logs } = summary;
   const day = DAY_BY_KEY[session.day_key];
-  const total = day.exercises.reduce((n, e) => n + e.sets, 0);
+  const planned = exercisesFor(session.day_key, session.mode ?? "gym");
+  const extra = Array.from(new Set(logs.map((l) => l.exercise_slug)))
+    .filter((slug) => !planned.some((e) => e.slug === slug))
+    .map((slug) => EXERCISE_BY_SLUG[slug])
+    .filter(Boolean);
+  const exercises = [...planned, ...extra];
+  const total = planned.reduce((n, e) => n + e.sets, 0);
 
   return (
     <div className="anim-rise px-4">
       <div className="rounded-card bg-surface p-5">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
           {formatDate(session.session_date, { weekday: "long", day: "numeric", month: "long" })}
+          {session.mode === "travel" && " · travel"}
           {!session.finished_at && " · in progress"}
         </div>
         <h1 className="font-display mt-1 text-[72px] text-text">{day.title} done</h1>
@@ -49,12 +56,16 @@ export function SummaryCard({ summary, editHref, showSets = false }: { summary: 
           ) : (
             <ul className="mt-2 flex flex-col gap-2">
               {hints.map((h) => (
-                <li key={h.slug} className="flex items-center justify-between rounded-[12px] bg-surface-2 px-3 py-2">
+                <li key={h.slug} className="flex items-center justify-between gap-3 rounded-[12px] bg-surface-2 px-3 py-2">
                   <span className="text-sm font-semibold text-text">{h.name}</span>
-                  <span className="font-display tnum text-[24px] text-accent">
-                    {fmtKg(h.from)} → {fmtKg(h.to)}
-                    <span className="ml-1 text-[13px] font-bold text-muted">kg{h.bodyweight ? " added" : ""}</span>
-                  </span>
+                  {h.kind === "reps" ? (
+                    <span className="shrink-0 text-right text-[13px] font-bold text-accent">More reps or slower</span>
+                  ) : (
+                    <span className="font-display tnum shrink-0 text-[24px] text-accent">
+                      {fmtKg(h.from)} → {fmtKg(h.to)}
+                      <span className="ml-1 text-[13px] font-bold text-muted">kg{h.bodyweight ? " added" : ""}</span>
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
@@ -65,7 +76,7 @@ export function SummaryCard({ summary, editHref, showSets = false }: { summary: 
           <div className="mt-6">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">Sets</div>
             <ul className="mt-2 flex flex-col gap-1.5">
-              {day.exercises.map((ex) => {
+              {exercises.map((ex) => {
                 const sets = logs.filter((l) => l.exercise_slug === ex.slug);
                 return (
                   <li key={ex.slug} className="flex items-baseline justify-between gap-3 py-1">

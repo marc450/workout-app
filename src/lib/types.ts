@@ -1,9 +1,10 @@
-import type { DayKey } from "@/plan";
+import type { DayKey, Mode } from "@/plan";
 
 export type SessionRow = {
   id: string;
   user_id: string;
   day_key: DayKey;
+  mode: Mode;
   session_date: string;
   started_at: string;
   finished_at: string | null;

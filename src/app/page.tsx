@@ -8,8 +8,8 @@ import { NavLink, TopBar } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
-  const { edit } = await searchParams;
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ edit?: string; mode?: string }> }) {
+  const { edit, mode } = await searchParams;
   const today = localDate();
   const weekday = isoWeekday(today);
   const day = dayForWeekday(weekday);
@@ -24,7 +24,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     );
   }
 
-  const data = await loadWorkout(day.key, today);
+  const data = await loadWorkout(day.key, today, mode);
 
   if (data.session?.finished_at && edit !== "1") {
     const summary = await loadSessionSummary(data.session.id);
@@ -39,7 +39,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   return (
     <main>
       <TopBar right={<NavLink href="/progress">Progress</NavLink>} />
-      <WorkoutScreen key={data.session?.id ?? "new"} data={data} editing={edit === "1" && !!data.session?.finished_at} />
+      <WorkoutScreen key={`${data.session?.id ?? "new"}-${data.mode}`} data={data} editing={edit === "1" && !!data.session?.finished_at} />
     </main>
   );
 }

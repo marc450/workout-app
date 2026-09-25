@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isDayKey, type DayKey } from "@/plan";
+import { isDayKey, isMode, type DayKey, type Mode } from "@/plan";
 import { getServerClient } from "@/lib/supabase/server";
 import { localDate } from "@/lib/time";
 import type { SessionRow } from "@/lib/types";
@@ -9,15 +9,16 @@ import type { SessionRow } from "@/lib/types";
 type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
 /** Creates today's session if it doesn't exist yet. The date is validated server-side: only today (Europe/Zurich). */
-export async function ensureSession(dayKey: DayKey): Promise<Result<SessionRow>> {
+export async function ensureSession(dayKey: DayKey, mode: Mode = "gym"): Promise<Result<SessionRow>> {
   if (!isDayKey(dayKey)) return { ok: false, error: "Invalid day" };
+  if (!isMode(mode)) return { ok: false, error: "Invalid mode" };
   const supabase = await getServerClient();
   const date = localDate();
   const { data: existing } = await supabase.from("workout_sessions").select("*").eq("session_date", date).maybeSingle();
   if (existing) return { ok: true, data: existing as SessionRow };
   const { data, error } = await supabase
     .from("workout_sessions")
-    .insert({ day_key: dayKey, session_date: date })
+    .insert({ day_key: dayKey, session_date: date, mode })
     .select("*")
     .single();
   if (error) {
@@ -74,6 +75,16 @@ export async function finishSession(sessionId: string): Promise<Result> {
   if (error) return { ok: false, error: error.message };
   revalidatePath("/");
   revalidatePath("/progress");
+  return { ok: true, data: undefined };
+}
+
+/** Switch an existing session between gym and travel. Sets logged in the other mode stay in the database. */
+export async function setSessionMode(sessionId: string, mode: Mode): Promise<Result> {
+  if (!isMode(mode)) return { ok: false, error: "Invalid mode" };
+  const supabase = await getServerClient();
+  const { error } = await supabase.from("workout_sessions").update({ mode }).eq("id", sessionId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
   return { ok: true, data: undefined };
 }
 

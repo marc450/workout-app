@@ -36,7 +36,14 @@ export type Exercise = {
   incrementKg: number; // step for the +/- stepper and progression hint
   perSide?: boolean; // reps are per leg or arm, show "/ side"
   bodyweight?: boolean; // weight field means added load, default 0
+  repsOnly?: boolean; // no sensible way to add load: hide the weight stepper, progress by reps
 };
+
+export type Mode = "gym" | "travel";
+export const MODES: Mode[] = ["gym", "travel"];
+export function isMode(value: string | null | undefined): value is Mode {
+  return value === "gym" || value === "travel";
+}
 
 export type DayKey = "push" | "pull" | "legs" | "upper" | "lower";
 
@@ -112,13 +119,67 @@ export const PLAN: Day[] = [
   },
 ];
 
+/**
+ * Travel mode: hotel-room replacements, same day structure. Assumes only what a room offers:
+ * floor, bed, chair, desk, wall, door with handle, a towel, water bottles and a backpack you can load.
+ * Separate slugs keep travel history apart from gym history; the muscle group keeps weekly volume honest.
+ */
+export const TRAVEL_PLAN: Record<DayKey, Exercise[]> = {
+  push: [
+    { slug: "travel-push-up", name: "Push-up (feet on bed)", muscle: "chest", sets: 3, repMin: 8, repMax: 20, restSec: 120, incrementKg: 2.5, bodyweight: true },
+    { slug: "travel-pike-push-up-elevated", name: "Pike Push-up (feet on bed)", muscle: "shoulders", sets: 3, repMin: 8, repMax: 15, restSec: 120, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-slow-push-up", name: "Slow Wide Push-up (3 s down)", muscle: "chest", sets: 3, repMin: 10, repMax: 15, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-desk-skull-crusher", name: "Desk-edge Skull Crusher", muscle: "triceps", sets: 3, repMin: 10, repMax: 15, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-bench-dip", name: "Chair Dip (feet on bed)", muscle: "triceps", sets: 3, repMin: 10, repMax: 20, restSec: 90, incrementKg: 2.5, bodyweight: true },
+    { slug: "travel-bottle-lateral-raise", name: "Bottle Lateral Raise", muscle: "shoulders", sets: 3, repMin: 15, repMax: 25, restSec: 90, incrementKg: 0.5 },
+  ],
+  pull: [
+    { slug: "travel-backpack-row", name: "Backpack Row (one arm)", muscle: "back", sets: 3, repMin: 8, repMax: 15, restSec: 120, incrementKg: 2.5, perSide: true },
+    { slug: "travel-towel-row", name: "Towel Row (under desk or door handle)", muscle: "back", sets: 3, repMin: 8, repMax: 15, restSec: 120, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-backpack-curl", name: "Backpack Curl", muscle: "biceps", sets: 3, repMin: 10, repMax: 15, restSec: 90, incrementKg: 2.5 },
+    { slug: "travel-towel-iso-curl", name: "Towel Isometric Curl (5 s holds)", muscle: "biceps", sets: 3, repMin: 8, repMax: 12, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-ytw-raise", name: "Prone Y-T-W Raise (on bed)", muscle: "shoulders", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+  ],
+  legs: [
+    { slug: "travel-bulgarian-split-squat", name: "Bulgarian Split Squat (rear foot on bed)", muscle: "quads", sets: 3, repMin: 8, repMax: 15, restSec: 120, incrementKg: 2.5, bodyweight: true, perSide: true },
+    { slug: "travel-sissy-squat", name: "Sissy Squat (hold door frame)", muscle: "quads", sets: 3, repMin: 12, repMax: 20, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-towel-leg-curl", name: "Towel Leg Curl / Nordic Negative", muscle: "hamstrings", sets: 3, repMin: 8, repMax: 12, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-copenhagen-plank", name: "Copenhagen Plank (5 s holds)", muscle: "adductors", sets: 3, repMin: 6, repMax: 10, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true, perSide: true },
+    { slug: "travel-single-leg-calf-raise", name: "Single-leg Calf Raise (on book)", muscle: "calves", sets: 3, repMin: 12, repMax: 20, restSec: 90, incrementKg: 2.5, bodyweight: true, perSide: true },
+  ],
+  upper: [
+    { slug: "travel-door-row", name: "Door-handle Towel Row", muscle: "back", sets: 3, repMin: 8, repMax: 15, restSec: 120, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-decline-push-up", name: "Decline Push-up (feet on chair)", muscle: "chest", sets: 3, repMin: 8, repMax: 15, restSec: 120, incrementKg: 2.5, bodyweight: true },
+    { slug: "travel-chest-supported-backpack-row", name: "Backpack Row (chest on bed edge)", muscle: "back", sets: 3, repMin: 10, repMax: 15, restSec: 120, incrementKg: 2.5 },
+    { slug: "travel-pike-push-up", name: "Pike Push-up", muscle: "shoulders", sets: 3, repMin: 8, repMax: 15, restSec: 120, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-bottle-lateral-raise-2", name: "Bottle Lateral Raise", muscle: "shoulders", sets: 3, repMin: 15, repMax: 25, restSec: 90, incrementKg: 0.5 },
+  ],
+  lower: [
+    { slug: "travel-single-leg-hip-thrust", name: "Single-leg Hip Thrust (shoulders on bed)", muscle: "glutes", sets: 4, repMin: 8, repMax: 15, restSec: 120, incrementKg: 2.5, bodyweight: true, perSide: true },
+    { slug: "travel-towel-leg-curl-2", name: "Towel Leg Curl / Nordic Negative", muscle: "hamstrings", sets: 3, repMin: 8, repMax: 12, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-reverse-hyper", name: "Reverse Hyper (hips on bed edge)", muscle: "glutes", sets: 3, repMin: 12, repMax: 20, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-reverse-nordic", name: "Reverse Nordic / Sissy Squat", muscle: "quads", sets: 2, repMin: 8, repMax: 15, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+    { slug: "travel-seated-calf-raise", name: "Seated Calf Raise (backpack on knees)", muscle: "calves", sets: 4, repMin: 15, repMax: 25, restSec: 90, incrementKg: 2.5 },
+    { slug: "travel-hollow-crunch", name: "Hollow-body Crunch", muscle: "abs", sets: 4, repMin: 12, repMax: 20, restSec: 90, incrementKg: 0, bodyweight: true, repsOnly: true },
+  ],
+};
+
 export const DAY_BY_KEY: Record<DayKey, Day> = Object.fromEntries(
   PLAN.map((d) => [d.key, d]),
 ) as Record<DayKey, Day>;
 
-export const EXERCISE_BY_SLUG: Record<string, Exercise> = Object.fromEntries(
-  PLAN.flatMap((d) => d.exercises.map((e) => [e.slug, e])),
-);
+export const EXERCISE_BY_SLUG: Record<string, Exercise> = Object.fromEntries([
+  ...PLAN.flatMap((d) => d.exercises.map((e) => [e.slug, e] as const)),
+  ...Object.values(TRAVEL_PLAN).flatMap((list) => list.map((e) => [e.slug, e] as const)),
+]);
+
+export function exercisesFor(dayKey: DayKey, mode: Mode): Exercise[] {
+  return mode === "travel" ? TRAVEL_PLAN[dayKey] : DAY_BY_KEY[dayKey].exercises;
+}
+
+export function isTravelSlug(slug: string): boolean {
+  return slug.startsWith("travel-");
+}
 
 export function dayForWeekday(weekday: number): Day | null {
   return PLAN.find((d) => d.weekday === weekday) ?? null;

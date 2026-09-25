@@ -19,11 +19,14 @@ export function topWeight(sets: Pick<SetLogRow, "weight_kg">[]): number {
   return sets.reduce((best, s) => Math.max(best, Number(s.weight_kg)), 0);
 }
 
-/** "60 × 10, 10, 9" or "60 × 10, 62.5 × 8" when weights differ. */
+/** "60 × 10, 10, 9", "60 × 10, 62.5 × 8" when weights differ, or "12, 12, 11" for pure bodyweight. */
 export function formatSets(sets: Pick<SetLogRow, "weight_kg" | "reps" | "set_index">[]): string {
   const sorted = [...sets].sort((a, b) => a.set_index - b.set_index);
   if (sorted.length === 0) return "";
   const weights = new Set(sorted.map((s) => Number(s.weight_kg)));
+  if (weights.size === 1 && Number(sorted[0].weight_kg) === 0) {
+    return sorted.map((s) => s.reps).join(", ");
+  }
   if (weights.size === 1) {
     return `${fmtKg(Number(sorted[0].weight_kg))} × ${sorted.map((s) => s.reps).join(", ")}`;
   }
@@ -108,7 +111,7 @@ export function sessionPrs(
   return hits;
 }
 
-export type NextTimeHint = { slug: string; name: string; from: number; to: number; bodyweight: boolean };
+export type NextTimeHint = { slug: string; name: string; from: number; to: number; bodyweight: boolean; kind: "load" | "reps" };
 
 /** Progression hints earned by a session's logs. */
 export function sessionHints(sessionId: string, grouped: Record<string, ExerciseSessionSummary[]>): NextTimeHint[] {
@@ -118,7 +121,7 @@ export function sessionHints(sessionId: string, grouped: Record<string, Exercise
     const current = sessions.find((s) => s.session_id === sessionId);
     if (!ex || !current) continue;
     const to = progressionHint(ex, current.sets);
-    if (to !== null) hints.push({ slug, name: ex.name, from: Number(current.sets[0].weight_kg), to, bodyweight: !!ex.bodyweight });
+    if (to !== null) hints.push({ slug, name: ex.name, from: Number(current.sets[0].weight_kg), to, bodyweight: !!ex.bodyweight, kind: ex.repsOnly ? "reps" : "load" });
   }
   return hints;
 }

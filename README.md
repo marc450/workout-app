@@ -86,6 +86,12 @@ curl "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/set_logs?select=*" \
 # -> []
 ```
 
+## Travel mode
+
+A session is logged in one of two modes, `gym` or `travel`. Travel replaces every exercise with a hotel-room version (floor, bed, chair, desk, door handle, towel, water bottles, a loadable backpack) defined in `TRAVEL_PLAN` in `src/plan.ts`. Travel exercises have their own slugs, so gym and travel history never mix, while the muscle group keeps weekly volume comparable. The toggle sits under the day title; a new session defaults to the mode of the previous session. Exercises marked `repsOnly` hide the weight stepper and progress by reps or tempo.
+
+The `mode` column was added in `supabase/migrations/20260925120000_session_mode.sql`; run it the same way as the initial migration.
+
 ## Behaviour notes
 
 - **Today** opens the workout for the current weekday in Europe/Zurich. Saturday and Sunday show the week summary. Missed weekdays cannot be logged later.

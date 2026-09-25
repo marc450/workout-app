@@ -14,14 +14,16 @@ type Props = {
   stepKg: number;
   bodyweight: boolean;
   perSide: boolean;
+  repsOnly?: boolean;
   onChange: (v: { weight?: number | null; reps?: number }) => void;
   onConfirm: () => void;
   onUnconfirm: () => void;
 };
 
-export function SetRow({ index, weight, reps, status, active, stepKg, bodyweight, perSide, onChange, onConfirm, onUnconfirm }: Props) {
+export function SetRow({ index, weight, reps, status, active, stepKg, bodyweight, perSide, repsOnly = false, onChange, onConfirm, onUnconfirm }: Props) {
   const done = status === "done";
   const canConfirm = weight !== null || bodyweight;
+  const showWeight = !repsOnly;
 
   if (done) {
     return (
@@ -33,11 +35,15 @@ export function SetRow({ index, weight, reps, status, active, stepKg, bodyweight
       >
         <span className="w-6 text-left text-sm font-bold opacity-70">{index}</span>
         <span className="font-display flex-1 text-left text-[30px]">
-          {fmtKg(weight ?? 0)}
-          <span className="ml-1 text-[16px] font-bold opacity-70">kg</span>
-          <span className="mx-3 opacity-50">×</span>
+          {showWeight && (
+            <>
+              {fmtKg(weight ?? 0)}
+              <span className="ml-1 text-[16px] font-bold opacity-70">kg</span>
+              <span className="mx-3 opacity-50">×</span>
+            </>
+          )}
           {reps}
-          {perSide && <span className="ml-1 text-[16px] font-bold opacity-70">/ side</span>}
+          <span className="ml-1 text-[16px] font-bold opacity-70">{perSide ? "/ side" : showWeight ? "" : "reps"}</span>
         </span>
         <CheckIcon />
       </button>
@@ -52,17 +58,19 @@ export function SetRow({ index, weight, reps, status, active, stepKg, bodyweight
       <span className="absolute left-2 top-1 text-[10px] font-bold leading-none text-muted" aria-hidden="true">
         {index}
       </span>
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_52px] items-center gap-2 pt-2">
-        <Stepper
-          value={weight}
-          display={weight === null ? "—" : fmtKg(weight)}
-          unit="kg"
-          big={active}
-          onDec={() => onChange({ weight: Math.max(0, (weight ?? 0) - stepKg) })}
-          onInc={() => onChange({ weight: (weight ?? 0) + stepKg })}
-          onInput={(v) => onChange({ weight: v })}
-          decimal
-        />
+      <div className={`grid items-center gap-2 pt-2 ${showWeight ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_52px]" : "grid-cols-[minmax(0,1fr)_52px]"}`}>
+        {showWeight && (
+          <Stepper
+            value={weight}
+            display={weight === null ? "—" : fmtKg(weight)}
+            unit={bodyweight ? "+kg" : "kg"}
+            big={active}
+            onDec={() => onChange({ weight: Math.max(0, (weight ?? 0) - stepKg) })}
+            onInc={() => onChange({ weight: (weight ?? 0) + stepKg })}
+            onInput={(v) => onChange({ weight: v })}
+            decimal
+          />
+        )}
         <Stepper
           value={reps}
           display={String(reps)}

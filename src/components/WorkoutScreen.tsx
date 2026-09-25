@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { confirmSet, ensureSession, finishSession, unconfirmSet } from "@/app/actions";
+import { confirmSet, ensureSession, finishSession, setSessionMode, unconfirmSet } from "@/app/actions";
 import type { WorkoutData } from "@/lib/data";
 import { fmtKg, formatSets, round2 } from "@/lib/progress";
 import { formatClock, formatDate, formatDuration } from "@/lib/time";
-import { DAY_BY_KEY, targetLabel, type Exercise } from "@/plan";
+import { DAY_BY_KEY, MODES, exercisesFor, targetLabel, type Exercise, type Mode } from "@/plan";
 import { NoteEditor } from "./NoteEditor";
 import { SetRow, type RowStatus } from "./SetRow";
 import { haptic, unlockAudio, useRestTimer, useWakeLock } from "./useRestTimer";
@@ -34,7 +34,8 @@ function initialRows(data: WorkoutData, exercises: Exercise[]): Rows {
 export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; editing?: boolean }) {
   const router = useRouter();
   const day = DAY_BY_KEY[data.dayKey];
-  const exercises = day.exercises;
+  const exercises = useMemo(() => exercisesFor(data.dayKey, data.mode), [data.dayKey, data.mode]);
+  const [switchingMode, setSwitchingMode] = useState(false);
   const [rows, setRows] = useState<Rows>(() => initialRows(data, exercises));
   const [sessionId, setSessionId] = useState<string | null>(data.session?.id ?? null);
   const [startedAt, setStartedAt] = useState<number | null>(data.session ? new Date(data.session.started_at).getTime() : null);
@@ -63,7 +64,7 @@ export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; ed
   const getSession = useCallback(async (): Promise<string | null> => {
     if (sessionId) return sessionId;
     if (!sessionPromise.current) {
-      sessionPromise.current = ensureSession(data.dayKey).then((res) => {
+      sessionPromise.current = ensureSession(data.dayKey, data.mode).then((res) => {
         if (!res.ok) {
           sessionPromise.current = null;
           return null;
@@ -74,7 +75,7 @@ export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; ed
       });
     }
     return sessionPromise.current;
-  }, [sessionId, data.dayKey]);
+  }, [sessionId, data.dayKey, data.mode]);
 
   const update = useCallback((slug: string, idx: number, patch: Partial<Row>) => {
     setRows((r) => ({ ...r, [slug]: r[slug].map((row, i) => (i === idx ? { ...row, ...patch } : row)) }));
@@ -124,6 +125,22 @@ export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; ed
     setRows((r) => ({ ...r, [ex.slug]: r[ex.slug].map((row) => (row.status === "done" ? row : { ...row, weight })) }));
   }
 
+  async function switchMode(mode: Mode) {
+    if (mode === data.mode || switchingMode) return;
+    haptic(8);
+    setSwitchingMode(true);
+    if (sessionId) {
+      const res = await setSessionMode(sessionId, mode);
+      if (!res.ok) {
+        setSwitchingMode(false);
+        setFinishError(res.error);
+        return;
+      }
+    }
+    router.replace(`/?mode=${mode}`);
+    router.refresh();
+  }
+
   async function finish() {
     if (!sessionId) return;
     setFinishing(true);
@@ -164,6 +181,24 @@ export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; ed
           </span>
           {editing && <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-text">Editing</span>}
         </div>
+        <div className="mt-3 flex items-center gap-3">
+          <div className="flex gap-1 rounded-full bg-surface p-1" role="radiogroup" aria-label="Workout mode">
+            {MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={data.mode === m}
+                disabled={switchingMode}
+                onClick={() => switchMode(m)}
+                className={`h-9 rounded-full px-4 text-[13px] font-semibold capitalize transition-colors ${data.mode === m ? "bg-text text-bg" : "text-muted"}`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          {data.mode === "travel" && <span className="text-[12px] text-muted">Hotel room, bodyweight and backpack</span>}
+        </div>
         <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
           <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${(doneSets / totalSets) * 100}%` }} />
         </div>
@@ -189,7 +224,10 @@ export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; ed
               <div className="px-1 pt-1">
                 <div className="flex items-start justify-between gap-3">
                   <h2 className={`text-[17px] font-semibold leading-tight ${isCurrent ? "text-text" : "text-text/90"}`}>{ex.name}</h2>
-                  {hint !== undefined && (
+                  {hint !== undefined && ex.repsOnly && (
+                    <span className="shrink-0 rounded-full bg-accent/15 px-3 py-1.5 text-[12px] font-bold text-accent">Range maxed: add reps or slow down</span>
+                  )}
+                  {hint !== undefined && !ex.repsOnly && (
                     <button
                       type="button"
                       onClick={() => applyHint(ex, hint)}
@@ -203,7 +241,7 @@ export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; ed
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-muted">
                   <span className="tnum">{targetLabel(ex)}</span>
                   <span className="tnum">Rest {formatClock(ex.restSec)}</span>
-                  {ex.bodyweight && <span>Bodyweight + load</span>}
+                  {ex.bodyweight && <span>{ex.repsOnly ? "Bodyweight" : "Bodyweight + load"}</span>}
                 </div>
                 <div className="mt-1 text-[13px] text-muted">
                   {last ? (
@@ -211,7 +249,7 @@ export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; ed
                       Last ({formatDate(last.session_date, { day: "numeric", month: "short" })}): <span className="text-text/80">{formatSets(last.sets)}</span>
                     </span>
                   ) : (
-                    <span>First time. Enter a weight.</span>
+                    <span>{ex.repsOnly ? "First time." : ex.bodyweight ? "First time. Added load is optional." : "First time. Enter a weight."}</span>
                   )}
                 </div>
                 <NoteEditor slug={ex.slug} initial={data.notes[ex.slug] ?? ""} />
@@ -228,6 +266,7 @@ export function WorkoutScreen({ data, editing = false }: { data: WorkoutData; ed
                     stepKg={ex.incrementKg}
                     bodyweight={!!ex.bodyweight}
                     perSide={!!ex.perSide}
+                    repsOnly={!!ex.repsOnly}
                     onChange={(v) => update(ex.slug, i, v)}
                     onConfirm={() => confirm(ex, i)}
                     onUnconfirm={() => unconfirm(ex, i)}
