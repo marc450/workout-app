@@ -62,7 +62,7 @@ export const PLAN: Day[] = [
     exercises: [
       { slug: "bench-press-barbell", name: "Bench Press (Barbell)", muscle: "chest", sets: 3, repMin: 6, repMax: 10, restSec: 150, incrementKg: 2.5 },
       { slug: "shoulder-press-dumbbell", name: "Shoulder Press (Dumbbell)", muscle: "shoulders", sets: 3, repMin: 10, repMax: 12, restSec: 120, incrementKg: 2 },
-      { slug: "low-cable-fly", name: "Low Cable Fly", muscle: "chest", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
+      { slug: "low-cable-fly", name: "Low Cable Fly", muscle: "chest", sets: 4, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
       { slug: "triceps-extension-dumbbell", name: "Triceps Extension (Dumbbell)", muscle: "triceps", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2 },
       { slug: "rope-pushdown", name: "Rope Pushdown", muscle: "triceps", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
       { slug: "lateral-raise-dumbbell", name: "Lateral Raise (Dumbbell)", muscle: "shoulders", sets: 3, repMin: 12, repMax: 20, restSec: 90, incrementKg: 2 },
@@ -86,10 +86,10 @@ export const PLAN: Day[] = [
     title: "Legs",
     exercises: [
       { slug: "leg-press", name: "Leg Press", muscle: "quads", sets: 4, repMin: 8, repMax: 12, restSec: 150, incrementKg: 5 },
-      { slug: "leg-extension", name: "Leg Extension", muscle: "quads", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
+      { slug: "leg-extension", name: "Leg Extension", muscle: "quads", sets: 4, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
       { slug: "seated-leg-curl", name: "Seated Leg Curl", muscle: "hamstrings", sets: 3, repMin: 10, repMax: 12, restSec: 90, incrementKg: 2.5 },
       { slug: "adductor-machine", name: "Adductor Machine", muscle: "adductors", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
-      { slug: "standing-calf-raise", name: "Standing Calf Raise", muscle: "calves", sets: 3, repMin: 10, repMax: 15, restSec: 90, incrementKg: 5 },
+      { slug: "standing-calf-raise", name: "Standing Calf Raise", muscle: "calves", sets: 4, repMin: 10, repMax: 15, restSec: 90, incrementKg: 5 },
     ],
   },
   {
@@ -102,6 +102,8 @@ export const PLAN: Day[] = [
       { slug: "chest-supported-row", name: "Chest-Supported Row", muscle: "back", sets: 3, repMin: 8, repMax: 12, restSec: 120, incrementKg: 2.5 },
       { slug: "shoulder-press-machine", name: "Shoulder Press (Machine)", muscle: "shoulders", sets: 3, repMin: 10, repMax: 12, restSec: 120, incrementKg: 2.5 },
       { slug: "cable-lateral-raise", name: "Cable Lateral Raise", muscle: "shoulders", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
+      { slug: "incline-curl-dumbbell", name: "Incline Curl (Dumbbell)", muscle: "biceps", sets: 3, repMin: 10, repMax: 15, restSec: 90, incrementKg: 2 },
+      { slug: "overhead-cable-triceps-extension", name: "Overhead Cable Triceps Extension", muscle: "triceps", sets: 3, repMin: 10, repMax: 15, restSec: 90, incrementKg: 2.5 },
     ],
   },
   {
@@ -110,10 +112,10 @@ export const PLAN: Day[] = [
     title: "Lower",
     exercises: [
       { slug: "hip-thrust", name: "Hip Thrust", muscle: "glutes", sets: 4, repMin: 8, repMax: 12, restSec: 150, incrementKg: 5 },
-      { slug: "lying-leg-curl", name: "Lying Leg Curl", muscle: "hamstrings", sets: 3, repMin: 10, repMax: 12, restSec: 90, incrementKg: 2.5 },
+      { slug: "romanian-deadlift-barbell", name: "Romanian Deadlift (Barbell)", muscle: "hamstrings", sets: 3, repMin: 8, repMax: 10, restSec: 150, incrementKg: 2.5 },
       { slug: "back-extension-45", name: "45° Back Extension", muscle: "glutes", sets: 3, repMin: 10, repMax: 15, restSec: 90, incrementKg: 2.5, bodyweight: true },
       { slug: "single-leg-leg-extension", name: "Single-Leg Leg Extension", muscle: "quads", sets: 2, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5, perSide: true },
-      { slug: "seated-calf-raise", name: "Seated Calf Raise", muscle: "calves", sets: 4, repMin: 12, repMax: 20, restSec: 90, incrementKg: 5 },
+      { slug: "seated-calf-raise", name: "Seated Calf Raise", muscle: "calves", sets: 3, repMin: 12, repMax: 20, restSec: 90, incrementKg: 5 },
       { slug: "cable-crunch", name: "Cable Crunch", muscle: "abs", sets: 4, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
     ],
   },
@@ -164,6 +166,14 @@ export const TRAVEL_PLAN: Record<DayKey, Exercise[]> = {
   ],
 };
 
+/**
+ * Exercises dropped from the plan. Kept only so logged history still resolves to a name
+ * and a muscle group (progress pages, weekly volume). Never shown as a planned exercise.
+ */
+const RETIRED_EXERCISES: Exercise[] = [
+  { slug: "lying-leg-curl", name: "Lying Leg Curl", muscle: "hamstrings", sets: 3, repMin: 10, repMax: 12, restSec: 90, incrementKg: 2.5 },
+];
+
 export const DAY_BY_KEY: Record<DayKey, Day> = Object.fromEntries(
   PLAN.map((d) => [d.key, d]),
 ) as Record<DayKey, Day>;
@@ -171,6 +181,7 @@ export const DAY_BY_KEY: Record<DayKey, Day> = Object.fromEntries(
 export const EXERCISE_BY_SLUG: Record<string, Exercise> = Object.fromEntries([
   ...PLAN.flatMap((d) => d.exercises.map((e) => [e.slug, e] as const)),
   ...Object.values(TRAVEL_PLAN).flatMap((list) => list.map((e) => [e.slug, e] as const)),
+  ...RETIRED_EXERCISES.map((e) => [e.slug, e] as const),
 ]);
 
 export function exercisesFor(dayKey: DayKey, mode: Mode): Exercise[] {
