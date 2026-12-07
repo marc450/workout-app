@@ -2,22 +2,32 @@
 
 import { useState } from "react";
 import { Bar, BarChart, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { fmtKg } from "@/lib/progress";
+import { fmtKg, fmtLoad } from "@/lib/progress";
 import { formatDate } from "@/lib/time";
 
 const ACCENT = "#C8FF2E";
 const MUTED = "#8B8B90";
 const SURFACE2 = "#1C1C1F";
 
-type Point = { date: string; topWeight: number; e1rm: number };
+type Point = { date: string; topWeight: number; e1rm: number; bestReps: number; bestLoad: number; totalReps: number };
+type Mode = "topWeight" | "e1rm" | "bestReps" | "totalReps";
 
-export function ExerciseChart({ points }: { points: Point[] }) {
-  const [mode, setMode] = useState<"topWeight" | "e1rm">("topWeight");
+const LABEL: Record<Mode, string> = { topWeight: "Top set", e1rm: "Est. 1RM", bestReps: "Best set", totalReps: "Total reps" };
+
+/** Weighted exercises chart kg (top set, e1RM); bodyweight exercises chart reps (best set, session total). */
+export function ExerciseChart({ points, bodyweight = false }: { points: Point[]; bodyweight?: boolean }) {
+  const modes: readonly Mode[] = bodyweight ? ["bestReps", "totalReps"] : ["topWeight", "e1rm"];
+  const [mode, setMode] = useState<Mode>(modes[0]);
   const data = [...points].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const value = (v: number, point: Point) => {
+    if (!bodyweight) return `${fmtKg(v)} kg`;
+    if (mode === "bestReps") return `${v} × ${fmtLoad(point.bestLoad, true)}`;
+    return `${v} reps`;
+  };
   return (
     <div className="rounded-card bg-surface p-4">
       <div className="flex gap-1 rounded-full bg-surface-2 p-1" role="tablist" aria-label="Chart metric">
-        {(["topWeight", "e1rm"] as const).map((m) => (
+        {modes.map((m) => (
           <button
             key={m}
             role="tab"
@@ -25,7 +35,7 @@ export function ExerciseChart({ points }: { points: Point[] }) {
             onClick={() => setMode(m)}
             className={`h-10 flex-1 rounded-full text-sm font-semibold ${mode === m ? "bg-text text-bg" : "text-muted"}`}
           >
-            {m === "topWeight" ? "Top set" : "Est. 1RM"}
+            {LABEL[m]}
           </button>
         ))}
       </div>
@@ -41,7 +51,7 @@ export function ExerciseChart({ points }: { points: Point[] }) {
                 cursor={{ stroke: SURFACE2 }}
                 contentStyle={{ background: SURFACE2, border: "none", borderRadius: 12, color: "#F4F4F2", fontSize: 13 }}
                 labelFormatter={(d) => formatDate(String(d), { weekday: "short", day: "numeric", month: "short" })}
-                formatter={(v) => [`${fmtKg(Number(v))} kg`, mode === "topWeight" ? "Top set" : "Est. 1RM"]}
+                formatter={(v, _name, item) => [value(Number(v), item.payload as Point), LABEL[mode]]}
               />
               <Line type="monotone" dataKey={mode} stroke={ACCENT} strokeWidth={2.5} dot={{ r: 3, fill: ACCENT, strokeWidth: 0 }} activeDot={{ r: 5, fill: ACCENT, strokeWidth: 0 }} isAnimationActive={false} />
             </LineChart>

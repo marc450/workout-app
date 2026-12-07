@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { loadExerciseCounts, loadHistory, loadWeeklyVolume } from "@/lib/progressData";
-import { fmtKg } from "@/lib/progress";
+import { fmtLoad } from "@/lib/progress";
 import { formatDate, formatDuration } from "@/lib/time";
-import { DAY_BY_KEY, PLAN, TRAVEL_PLAN } from "@/plan";
+import { DAY_BY_KEY, PLAN, RETIRED_EXERCISES, TRAVEL_PLAN } from "@/plan";
 import { Sparkline, VolumeBars } from "@/components/charts";
 import { Empty, NavLink, TopBar } from "@/components/ui";
 
@@ -39,6 +39,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
 
 async function Exercises() {
   const counts = await loadExerciseCounts();
+  const retired = RETIRED_EXERCISES.filter((ex) => counts[ex.slug]);
   const list = (exercises: typeof PLAN[number]["exercises"]) => (
     <ul className="mt-2 overflow-hidden rounded-card bg-surface">
       {exercises.map((ex) => {
@@ -50,12 +51,10 @@ async function Exercises() {
               <span className="tnum shrink-0 text-sm text-muted">
                 {c ? (
                   <>
-                    {!ex.repsOnly && (
-                      <>
-                        <span className="font-display text-[22px] text-text">{fmtKg(c.best)}</span> kg ·{" "}
-                      </>
-                    )}
-                    {c.sessions}×
+                    <span className="font-display text-[22px] text-text">
+                      {ex.repsOnly ? `${c.best.reps}` : ex.bodyweight ? `${fmtLoad(c.best.weight, true)} × ${c.best.reps}` : fmtLoad(c.topWeight, false)}
+                    </span>
+                    {ex.repsOnly ? " reps" : !ex.bodyweight && " kg"} · {c.sessions}×
                   </>
                 ) : (
                   "—"
@@ -84,6 +83,12 @@ async function Exercises() {
           </section>
         );
       })}
+      {retired.length > 0 && (
+        <section>
+          <h2 className="font-display px-1 text-[26px] text-muted">No longer in the plan</h2>
+          {list(retired)}
+        </section>
+      )}
     </div>
   );
 }

@@ -33,7 +33,7 @@ export type Exercise = {
   repMin: number;
   repMax: number;
   restSec: number;
-  incrementKg: number; // step for the +/- stepper and progression hint
+  incrementKg: number; // jump for the progression hint (the stepper always moves 1 kg)
   perSide?: boolean; // reps are per leg or arm, show "/ side"
   bodyweight?: boolean; // weight field means added load, default 0
   repsOnly?: boolean; // no sensible way to add load: hide the weight stepper, progress by reps
@@ -64,8 +64,8 @@ export const PLAN: Day[] = [
       { slug: "shoulder-press-dumbbell", name: "Shoulder Press (Dumbbell)", muscle: "shoulders", sets: 3, repMin: 10, repMax: 12, restSec: 120, incrementKg: 2 },
       { slug: "low-cable-fly", name: "Low Cable Fly", muscle: "chest", sets: 4, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
       { slug: "triceps-extension-dumbbell", name: "Triceps Extension (Dumbbell)", muscle: "triceps", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2 },
-      { slug: "rope-pushdown", name: "Rope Pushdown", muscle: "triceps", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
       { slug: "lateral-raise-dumbbell", name: "Lateral Raise (Dumbbell)", muscle: "shoulders", sets: 3, repMin: 12, repMax: 20, restSec: 90, incrementKg: 2 },
+      { slug: "rope-pushdown", name: "Rope Pushdown", muscle: "triceps", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2.5 },
     ],
   },
   {
@@ -76,8 +76,8 @@ export const PLAN: Day[] = [
       { slug: "bent-over-row-barbell", name: "Bent Over Row (Barbell)", muscle: "back", sets: 3, repMin: 6, repMax: 10, restSec: 150, incrementKg: 2.5 },
       { slug: "lat-pulldown", name: "Lat Pulldown", muscle: "back", sets: 3, repMin: 8, repMax: 12, restSec: 120, incrementKg: 2.5 },
       { slug: "biceps-curl-dumbbell", name: "Biceps Curl (Dumbbell)", muscle: "biceps", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2 },
-      { slug: "hammer-curl-dumbbell", name: "Hammer Curl (Dumbbell)", muscle: "biceps", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2 },
       { slug: "face-pull", name: "Face Pull", muscle: "shoulders", sets: 3, repMin: 15, repMax: 25, restSec: 90, incrementKg: 2.5 },
+      { slug: "hammer-curl-dumbbell", name: "Hammer Curl (Dumbbell)", muscle: "biceps", sets: 3, repMin: 12, repMax: 15, restSec: 90, incrementKg: 2 },
     ],
   },
   {
@@ -170,7 +170,7 @@ export const TRAVEL_PLAN: Record<DayKey, Exercise[]> = {
  * Exercises dropped from the plan. Kept only so logged history still resolves to a name
  * and a muscle group (progress pages, weekly volume). Never shown as a planned exercise.
  */
-const RETIRED_EXERCISES: Exercise[] = [
+export const RETIRED_EXERCISES: Exercise[] = [
   { slug: "lying-leg-curl", name: "Lying Leg Curl", muscle: "hamstrings", sets: 3, repMin: 10, repMax: 12, restSec: 90, incrementKg: 2.5 },
 ];
 
